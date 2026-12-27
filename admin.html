@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Farewell 2027 | Admin</title>
+<style>
+:root{--cream:#f5f0e5;--paper:#fffdf7;--ink:#202019;--muted:#6d685d;--gold:#b08b4f;--line:#ddcfb3;--dark:#24241f}*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Arial,sans-serif}.wrap{max-width:1100px;margin:auto;padding:22px 14px 50px}header{padding:12px 4px 20px;border-bottom:1px solid var(--line)}h1,h2{font-family:Georgia,serif;font-weight:400}h1{margin:0;font-size:34px}h2{font-size:25px;margin:0 0 16px}.muted,.small{color:var(--muted);font-size:13px}section{background:var(--paper);border:1px solid var(--line);padding:20px;margin:16px 0}input{max-width:440px;width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);background:#fff;font-size:15px}button{border:0;background:var(--dark);color:#fff;padding:11px 15px;margin:5px 5px 5px 0;cursor:pointer;font-size:12px}button.secondary{background:#e8dfcc;color:var(--ink)}button.danger{background:#8c3434}button:disabled{opacity:.5}.status{white-space:pre-wrap;font-size:13px;line-height:1.5;margin-top:10px;color:#5a4729}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:780px;font-size:13px}th,td{padding:10px 8px;border-bottom:1px solid #e8dfcc;text-align:left;vertical-align:top}th{color:var(--gold);font-size:11px;text-transform:uppercase;letter-spacing:1px}.pill{display:inline-block;padding:4px 8px;background:#eee7d8;border-radius:20px;font-size:11px}.ticket-list{font:12px monospace;white-space:pre-wrap;word-break:break-all;line-height:1.8}#dashboard[hidden],#checkinPanel[hidden]{display:none}
+</style></head><body><main class="wrap"><header><h1>ONE LAST TIME</h1><p class="muted">Farewell 2027 · Private organiser dashboard</p></header>
+<section id="loginPanel"><h2>Admin login</h2><p class="small">Sign in with the Supabase Auth account assigned the admin role.</p><form id="loginForm"><label class="small" for="email">Email</label><br><input id="email" type="email" autocomplete="username" required><br><label class="small" for="password">Password</label><br><input id="password" type="password" autocomplete="current-password" required><br><button id="loginButton" type="submit">Sign in</button></form><div id="loginMessage" class="status" role="status"></div></section>
+<section id="dashboard" hidden><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Booking requests</h2><div><button id="refreshButton">Refresh</button><button id="logoutButton" class="secondary">Sign out</button></div></div><p class="small">Verify payment independently before approving. This dashboard does not process or automatically verify payments.</p><div id="dashboardMessage" class="status" role="status"></div><div class="table-wrap"><table><thead><tr><th>Reference</th><th>Guest</th><th>Contact</th><th>Passes</th><th>Total</th><th>Coupon / discount</th><th>Payment reference</th><th>Status</th><th>Actions / tickets</th></tr></thead><tbody id="bookingRows"><tr><td colspan="9">Sign in to load bookings.</td></tr></tbody></table></div></section>
+<section id="checkinPanel" hidden><h2>Ticket check-in</h2><p class="small">Enter the ticket code printed on the approved pass.</p><form id="checkinForm"><input id="ticketCode" placeholder="Ticket code (UUID)" required><button id="checkinButton" type="submit">Check in ticket</button></form><div id="checkinMessage" class="status" role="status"></div></section></main>
+<div id="qrStage" style="position:fixed;left:-10000px;top:0;background:#fff;padding:8px"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script><script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script><script>
+"use strict";
+const SUPABASE_URL="https://ctlpspuuggacmuhzrfct.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_E2ne2KlGPn3JE40oMAgkpQ_AbJAw9_N";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const loginPanel=document.getElementById("loginPanel"),dashboard=document.getElementById("dashboard"),checkinPanel=document.getElementById("checkinPanel"),loginMessage=document.getElementById("loginMessage"),dashboardMessage=document.getElementById("dashboardMessage"),rows=document.getElementById("bookingRows");
+function showAuth(on){loginPanel.hidden=on;dashboard.hidden=!on;checkinPanel.hidden=!on;}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
+async function loadBookings(){dashboardMessage.textContent="Loading…";rows.innerHTML='<tr><td colspan="9">Loading…</td></tr>';const {data,error}=await db.from("bookings").select("id,booking_reference,guest_name,guest_phone,guest_email,quantity,total_amount,payment_reference,status,created_at,coupon_code,discount_amount").order("created_at",{ascending:false});if(error){dashboardMessage.textContent="Could not load bookings: "+error.message;rows.innerHTML='<tr><td colspan="9">Check authenticated table grants and admin RLS policy.</td></tr>';return;}dashboardMessage.textContent="Loaded "+data.length+" booking(s).";if(!data.length){rows.innerHTML='<tr><td colspan="9">No booking requests yet.</td></tr>';return;}rows.innerHTML=data.map(b=>{const pending=b.status==="pending";const act=(pending?'<button data-action="approve" data-id="'+esc(b.id)+'">Approve</button><button class="danger" data-action="reject" data-id="'+esc(b.id)+'">Reject</button>':(b.status==="approved"?'<button class="secondary" data-action="tickets" data-id="'+esc(b.id)+'">Show ticket codes</button><button data-action="pdf" data-id="'+esc(b.id)+'">Download QR PDF</button>':'—'))+'<button class="danger" data-action="delete" data-id="'+esc(b.id)+'">Delete booking</button>';const coupon=b.coupon_code?esc(b.coupon_code)+' / ₹'+esc(b.discount_amount||0):'—';return '<tr><td>'+esc(b.booking_reference)+'</td><td>'+esc(b.guest_name)+'</td><td>'+esc(b.guest_phone)+'<br>'+esc(b.guest_email||"")+'</td><td>'+esc(b.quantity)+'</td><td>₹'+esc(b.total_amount)+'</td><td>'+coupon+'</td><td>'+esc(b.payment_reference||"—")+'</td><td><span class="pill">'+esc(b.status)+'</span></td><td>'+act+'<div class="ticket-list" id="tickets-'+esc(b.id)+'"></div></td></tr>';}).join("");}
+async function downloadTicketPdf(bookingId){
+  if(!window.QRCode||!window.jspdf)throw new Error("QR/PDF libraries did not load. Check internet and refresh.");
+  const [{data:booking,error:be},{data:tickets,error:te}]=await Promise.all([
+    db.from("bookings").select("booking_reference,guest_name,quantity,total_amount,status").eq("id",bookingId).single(),
+    db.from("tickets").select("ticket_code,status").eq("booking_id",bookingId).order("created_at",{ascending:true})
+  ]);
+  if(be)throw be;if(te)throw te;if(!booking)throw new Error("Booking not found.");
+  if(booking.status!=="approved")throw new Error("Only approved bookings can have tickets downloaded.");
+  if(!tickets||!tickets.length)throw new Error("No tickets found. Refresh after approving the booking.");
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a5"});
+  const W=210,H=148,stage=document.getElementById("qrStage");
+  const gold=[145,91,28], dark=[83,48,17], cream=[250,239,216], pale=[232,199,139];
+  for(let i=0;i<tickets.length;i++){
+    const t=tickets[i];if(i)pdf.addPage();
+    // Warm parchment and ornate double boarding-pass frame
+    pdf.setFillColor(...cream);pdf.rect(0,0,W,H,"F");
+    pdf.setDrawColor(...gold);pdf.setLineWidth(1.1);pdf.roundedRect(2.5,2.5,W-5,H-5,5,5,"S");
+    pdf.setLineWidth(.35);pdf.roundedRect(5,5,W-10,H-10,4,4,"S");
+    // Left detachable stub
+    pdf.setDrawColor(...gold);pdf.setLineWidth(.55);pdf.setLineDashPattern([2,1.5],0);pdf.line(43,7,43,H-7);pdf.setLineDashPattern([],0);
+    pdf.setTextColor(...dark);pdf.setFont("times","bold");pdf.setFontSize(12);
+    pdf.text("WITH",22,18,{align:"center"});pdf.text("LOVE",22,25,{align:"center"});
+    pdf.setFontSize(10);pdf.text("✦",22,37,{align:"center"});
+    pdf.setFontSize(11);pdf.text("FAREWELL",22,55,{align:"center"});pdf.setFontSize(17);pdf.text("2027",22,63,{align:"center"});
+    // decorative barcode
+    for(let k=0;k<30;k++){const x=11+k*.75;const hh=(k%4===0?18:(k%3===0?14:11));pdf.setFillColor(...dark);pdf.rect(x,79,0.35,hh,"F");}
+    pdf.setFont("times","italic");pdf.setFontSize(7);pdf.text("ADMIT ONE",22,119,{align:"center"});
+    // Header and hero title
+    pdf.setTextColor(...dark);pdf.setFont("times","bold");pdf.setFontSize(13);
+    pdf.text("✦  LEMON TREE PREMIER  ✦",126,15,{align:"center"});
+    pdf.setFont("times","italic");pdf.setFontSize(31);pdf.text("Farewell 2027",126,37,{align:"center"});
+    pdf.setFont("times","bold");pdf.setFontSize(11);pdf.text("A NIGHT TO REMEMBER",126,46,{align:"center"});
+    pdf.setFont("times","italic");pdf.setFontSize(8);pdf.text("not just a goodbye but a collection of memories",126,53,{align:"center"});
+    pdf.setDrawColor(...gold);pdf.setLineWidth(.65);pdf.line(48,59,203,59);
+    // Guest and reference
+    pdf.setFont("helvetica","bold");pdf.setTextColor(54,43,29);pdf.setFontSize(6.5);pdf.text("GUEST",50,68);
+    pdf.setFontSize(12);pdf.text(String(booking.guest_name||"Guest").toUpperCase().slice(0,32),50,76);
+    pdf.setFont("helvetica","normal");pdf.setFontSize(6.5);pdf.text("BOOKING REFERENCE",50,85);
+    pdf.setFont("helvetica","bold");pdf.setFontSize(8);pdf.text(String(booking.booking_reference),50,92);
+    pdf.setFont("helvetica","normal");pdf.setFontSize(6.5);pdf.text("PASS",50,101);
+    pdf.setFont("helvetica","bold");pdf.setFontSize(9);pdf.text((i+1)+" OF "+tickets.length,50,108);
+    // QR on the right, generated from the exact database ticket code
+    stage.innerHTML="";new QRCode(stage,{text:String(t.ticket_code),width:420,height:420,correctLevel:QRCode.CorrectLevel.H});
+    await new Promise(resolve=>setTimeout(resolve,120));
+    const canvas=stage.querySelector("canvas");if(!canvas)throw new Error("Could not create ticket QR code.");
+    pdf.addImage(canvas.toDataURL("image/png"),"PNG",169,65,30,30);
+    pdf.setFont("courier","bold");pdf.setFontSize(4.5);pdf.text(String(t.ticket_code),184,98,{align:"center",maxWidth:38});
+    pdf.setFont("helvetica","normal");pdf.setFontSize(5.5);pdf.text("PRESENT QR AT ENTRY",184,104,{align:"center"});
+    // Four information panels inspired by the supplied invitation
+    const x0=49, y0=113, widths=[39,48,34,33], labels=["DRESS CODE","VENUE","DATE","TIME"];
+    let x=x0;
+    for(let j=0;j<4;j++){pdf.setFillColor(...pale);pdf.roundedRect(x,y0,widths[j],6,1.5,1.5,"F");pdf.setFont("helvetica","bold");pdf.setFontSize(5.8);pdf.setTextColor(...dark);pdf.text(labels[j],x+widths[j]/2,y0+4.1,{align:"center"});x+=widths[j]+1;}
+    pdf.setFont("times","italic");pdf.setFontSize(6.3);
+    pdf.text("Dress like the moment",x0+19.5,124,{align:"center"});
+    pdf.text("belongs to you",x0+19.5,129,{align:"center"});
+    pdf.setFont("times","normal");pdf.setFontSize(5.8);
+    pdf.text("Lemon Tree Premier,",x0+39+1+24,123,{align:"center"});
+    pdf.text("Patna, Bihar",x0+39+1+24,128,{align:"center"});
+    pdf.text("4 January 2027",x0+39+1+48+1+17,125,{align:"center"});
+    pdf.text("12 PM – 5 PM",x0+39+1+48+1+34+1+16.5,125,{align:"center"});
+    pdf.setDrawColor(...gold);pdf.line(49,135,203,135);
+    pdf.setFont("times","italic");pdf.setFontSize(7);pdf.text("We are eagerly waiting for your presence",126,140,{align:"center"});
+    pdf.setFont("helvetica","bold");pdf.setFontSize(5.8);pdf.text("ORGANISED BY RITIK SINGH LAHERI",126,145,{align:"center"});
+  }
+  pdf.save("Farewell-2027-Boarding-Pass-"+String(booking.booking_reference).replace(/[^a-z0-9-]/gi,"")+".pdf");
+}
+document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();const btn=document.getElementById("loginButton");btn.disabled=true;loginMessage.textContent="Signing in…";const {error}=await db.auth.signInWithPassword({email:document.getElementById("email").value.trim(),password:document.getElementById("password").value});btn.disabled=false;if(error){loginMessage.textContent="Login failed: "+error.message;return;}loginMessage.textContent="";showAuth(true);await loadBookings();});
+document.getElementById("logoutButton").addEventListener("click",async()=>{await db.auth.signOut();showAuth(false);rows.innerHTML="";loginMessage.textContent="Signed out.";});
+document.getElementById("refreshButton").addEventListener("click",loadBookings);
+rows.addEventListener("click",async e=>{const btn=e.target.closest("button[data-action]");if(!btn)return;const id=btn.dataset.id,action=btn.dataset.action;btn.disabled=true;try{if(action==="delete"){const ref=btn.closest("tr").querySelector("td")?.textContent||"this booking";if(!window.confirm("Permanently delete "+ref+"? Any tickets for this booking will also be deleted and their QR codes will no longer work. This cannot be undone.")){btn.disabled=false;return;}const {data,error}=await db.rpc("admin_delete_farewell_booking_v1",{p_booking_id:id});if(error)throw error;dashboardMessage.textContent=String(data||"Booking and associated tickets deleted.");await loadBookings();}else if(action==="approve"||action==="reject"){const fn=action==="approve"?"admin_approve_farewell_booking_v2":"admin_reject_farewell_booking_v2";const {data,error}=await db.rpc(fn,{p_booking_id:id});if(error)throw error;dashboardMessage.textContent=String(data||"Action completed.");await loadBookings();}else if(action==="pdf"){await downloadTicketPdf(id);}else{const {data,error}=await db.from("tickets").select("ticket_code,status,checked_in_at").eq("booking_id",id);if(error)throw error;const el=document.getElementById("tickets-"+id);el.textContent=data.length?data.map(t=>t.ticket_code+" ("+t.status+")").join("\n"):"No tickets found.";dashboardMessage.textContent="Ticket codes displayed. Share privately with the approved guest.";}}catch(err){dashboardMessage.textContent="Action failed: "+err.message;btn.disabled=false;}});
+document.getElementById("checkinForm").addEventListener("submit",async e=>{e.preventDefault();const btn=document.getElementById("checkinButton"),msg=document.getElementById("checkinMessage");btn.disabled=true;msg.textContent="Checking…";try{const code=document.getElementById("ticketCode").value.trim();const {data,error}=await db.rpc("check_in_farewell_ticket_v2",{p_ticket_code:code});if(error)throw error;msg.textContent=String(data||"Check-in successful.");document.getElementById("ticketCode").value="";}catch(err){msg.textContent="Check-in failed: "+err.message;}finally{btn.disabled=false;}});
+db.auth.getSession().then(async({data})=>{if(data.session){showAuth(true);await loadBookings();}});
+db.auth.onAuthStateChange((_event,session)=>{if(!session)showAuth(false);});
+</script></body></html>
