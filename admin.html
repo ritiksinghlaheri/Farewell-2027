@@ -4,7 +4,7 @@
 <section><h2>Booking requests</h2><button id="refresh">Refresh list</button><div style="overflow:auto"><table><thead><tr><th>Guest</th><th>Phone</th><th>Qty</th><th>Payment ref</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section><h2>Check-in by ticket code</h2><input id="ticket" placeholder="Ticket code"><button id="checkin">Check in</button><p id="checkresult"></p></section></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-const URL="PASTE_YOUR_SUPABASE_PROJECT_URL",KEY="PASTE_YOUR_PUBLISHABLE_KEY";
+const URL="https://ctlpspuuggacmuhzrfct.supabase.co",KEY="sb_publishable_E2ne2KlGPn3JE40oMAgkpQ_AbJAw9_N";
 let db=null;const msg=document.getElementById("msg"),rows=document.getElementById("rows");
 if(!URL.startsWith("PASTE_")&&!KEY.startsWith("PASTE_"))db=window.supabase.createClient(URL,KEY);
 document.getElementById("login").onclick=async()=>{if(!db){msg.textContent="Configure Supabase URL and publishable key first.";return}let {error}=await db.auth.signInWithPassword({email:email.value,password:password.value});msg.textContent=error?error.message:"Signed in. Refresh bookings."};
