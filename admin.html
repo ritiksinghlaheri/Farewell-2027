@@ -71,10 +71,13 @@ async function downloadTicketPdf(bookingId){
     pdf.setFont("times","italic");pdf.setFontSize(6.3);
     pdf.text("Dress like the moment",x0+19.5,124,{align:"center"});
     pdf.text("belongs to you",x0+19.5,129,{align:"center"});
-    pdf.setFont("times","normal");pdf.setFontSize(5.8);
-    pdf.text("Lemon Tree Premier,",x0+39+1+24,123,{align:"center"});
-    pdf.text("Patna, Bihar",x0+39+1+24,128,{align:"center"});
-    pdf.text("4 January 2027",x0+39+1+48+1+17,125,{align:"center"});
+    pdf.setFont("times","normal");pdf.setFontSize(5.2);
+    const venueX=x0+39+1+24;
+    pdf.text("Lemon Tree Premier",venueX,121,{align:"center"});
+    pdf.text("Exhibition Road, Gandhi Maidan",venueX,125.5,{align:"center"});
+    pdf.text("Patna, Bihar 800001",venueX,130,{align:"center"});
+    pdf.setFont("times","bold");pdf.setFontSize(6.1);
+    pdf.text("4 JANUARY 2027",x0+39+1+48+1+17,125,{align:"center"});
     pdf.text("12 PM – 5 PM",x0+39+1+48+1+34+1+16.5,125,{align:"center"});
     pdf.setDrawColor(...gold);pdf.line(49,135,203,135);
     pdf.setFont("times","italic");pdf.setFontSize(7);pdf.text("We are eagerly waiting for your presence",126,140,{align:"center"});
