@@ -8,17 +8,48 @@
 <div class="ticket"><div><small>Farewell 2027 · Entry Pass</small><strong>Your final chapter. Your forever memories.</strong></div><div class="price"><small>Pass price</small><strong>₹3,200</strong></div></div>
 <section><h2>The Evening</h2><div class="grid"><div class="item"><b>Date</b>4 January 2027</div><div class="item"><b>Time</b>1:00 PM onwards</div><div class="item"><b>Venue</b>Lemon Tree Premier, Patna</div><div class="item"><b>Pass price</b>₹3,200 per person</div><div class="item"><b>Guest capacity</b>100 guests</div><div class="item"><b>Entry</b>Valid booking confirmation required</div></div></section>
 <section><h2>Reserve Your Pass</h2><p class="note">This form creates a pending booking request. A pass is not confirmed until the organiser independently verifies payment and approves it. Never share OTPs, UPI PINs, or banking passwords.</p>
-<form id="booking"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Phone number<input name="phone" required inputmode="tel" pattern="[0-9+() -]{8,20}" autocomplete="tel"></label><label>Email (optional)<input name="email" type="email" maxlength="160" autocomplete="email"></label><label>Number of passes<select name="quantity"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label><label>Payment reference (if already paid)<input name="payment_reference" maxlength="120" placeholder="Transaction/reference ID"></label><label>Coupon code (optional)<input name="coupon_code" maxlength="40" autocapitalize="characters" autocomplete="off" placeholder="Enter your coupon code"></label><div class="price-summary" id="priceSummary" aria-live="polite">Pass total: <strong>₹3,200</strong><br>Enter a valid coupon to receive ₹200 off per pass. Final discount is verified securely when you submit.</div><button id="submit" type="submit">Request booking</button></form><div id="result" role="status" aria-live="polite"></div></section>
+<form id="booking"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Phone number<input name="phone" required inputmode="tel" pattern="[0-9+() -]{8,20}" autocomplete="tel"></label><label>Email (optional)<input name="email" type="email" maxlength="160" autocomplete="email"></label><label>Number of passes<select name="quantity"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label><label>Payment reference (if already paid)<input name="payment_reference" maxlength="120" placeholder="If already paid, enter UTR/reference ID"></label><label>Coupon code (optional)<input name="coupon_code" maxlength="40" autocapitalize="characters" autocomplete="off" placeholder="Enter your coupon code"></label><div class="price-summary" id="priceSummary" aria-live="polite">Pass total: <strong>₹3,200</strong><br>Enter a valid coupon to receive ₹200 off per pass. Final discount is verified securely when you submit.</div><button id="submit" type="submit">Request booking</button></form><div id="result" role="status" aria-live="polite"></div>
+<div id="paymentPanel" hidden style="margin-top:18px;padding:18px;border:1px solid var(--gold);background:#faf6ec;text-align:center">
+<h3 style="font:22px Georgia,serif;margin:0 0 8px">Complete Your UPI Payment</h3>
+<p class="note" id="paymentReference"></p>
+<p style="font:14px Arial;color:var(--muted)">Exact amount to pay</p>
+<div id="payAmount" style="font:bold 30px Arial;margin:8px 0 14px"></div>
+<div id="upiQr" style="display:inline-block;background:#fff;padding:12px;border:1px solid var(--line);min-width:220px;min-height:220px"></div>
+<p class="note" style="margin:14px 0 8px">Scan this QR with any UPI app. The amount is pre-filled. Confirm the recipient name and amount in your UPI app before paying.</p>
+<a id="upiPayLink" href="#" style="display:inline-block;background:var(--dark);color:#fff;padding:13px 18px;text-decoration:none;font:12px Arial;letter-spacing:1px;text-transform:uppercase">Pay using UPI app</a>
+<p class="note" style="margin-top:14px">After payment, keep your UTR/reference number and share it with the organiser. Your booking remains pending until payment is independently verified and approved. Do not pay again if your UPI app already shows success.</p>
+</div></section>
 <section><h2>Event Guidelines</h2><ul class="note" style="line-height:1.9;padding-left:20px"><li>Respect everyone. Bullying, harassment, threats, and abusive behaviour are not allowed.</li><li>Follow organiser and venue staff instructions.</li><li>Smoking, alcohol, and illegal substances are not permitted.</li><li>Please take care of the venue and its property.</li><li>Anyone causing a serious disturbance may be asked to leave.</li><li>Verified damage caused by an attendee may be charged to the responsible attendee under applicable venue rules.</li></ul></section>
 <div class="footer">Organised by<br><b>Ritik Singh Laheri and Varya</b><br><br>ONE LAST TIME · FAREWELL 2027</div></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script>
 "use strict";
 const SUPABASE_URL="https://ctlpspuuggacmuhzrfct.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_E2ne2KlGPn3JE40oMAgkpQ_AbJAw9_N";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const form=document.getElementById("booking"),result=document.getElementById("result"),submit=document.getElementById("submit"),priceSummary=document.getElementById("priceSummary");
+const paymentPanel=document.getElementById("paymentPanel");
+const UPI_ID="ritiklahiri0-1@okhdfcbank";
+const UPI_NAME="RITIK SINGH LAHERI";
 const couponCodes=new Set(["RITIK200","SHAURYA200","VARYA200","KHUSHI200","GYANA200","TANVI200"]);
 function updatePrice(){const quantity=Number(form.elements.quantity.value)||1;const code=String(form.elements.coupon_code.value||"").trim().toUpperCase();const subtotal=3200*quantity;const discount=couponCodes.has(code)?200*quantity:0;const total=subtotal-discount;priceSummary.innerHTML="Pass subtotal: <strong>₹"+subtotal.toLocaleString("en-IN")+"</strong><br>Discount: <strong>−₹"+discount.toLocaleString("en-IN")+"</strong><br>Estimated total: <strong>₹"+total.toLocaleString("en-IN")+"</strong>"+(code&&!couponCodes.has(code)?"<br>Coupon will be validated when you submit.":"")+"<br><span style=\"font-size:12px\">Final amount is calculated and validated by the booking server.</span>";}
 form.elements.quantity.addEventListener("change",updatePrice);form.elements.coupon_code.addEventListener("input",updatePrice);updatePrice();
-form.addEventListener("submit",async e=>{e.preventDefault();if(!form.reportValidity())return;submit.disabled=true;result.textContent="Submitting request…";try{const d=new FormData(form);const {data,error}=await db.rpc("create_farewell_booking_v4",{p_guest_name:String(d.get("name")).trim(),p_guest_phone:String(d.get("phone")).trim(),p_guest_email:String(d.get("email")||"").trim()||null,p_quantity:Number(d.get("quantity")),p_payment_reference:String(d.get("payment_reference")||"").trim()||null,p_coupon_code:String(d.get("coupon_code")||"").trim()||null});if(error)throw error;result.textContent="Booking request received. Reference: "+data+". This is pending, not a confirmed pass. The organiser must verify payment and approve it.";form.reset();updatePrice();}catch(err){result.textContent="Booking could not be submitted: "+(err.message||"Please contact the organiser.");}finally{submit.disabled=false;}});
+form.addEventListener("submit",async e=>{e.preventDefault();if(!form.reportValidity())return;submit.disabled=true;result.textContent="Submitting request…";try{const d=new FormData(form);const quantity=Number(d.get("quantity"));
+const coupon=String(d.get("coupon_code")||"").trim().toUpperCase();
+const estimatedAmount=(3200-(couponCodes.has(coupon)?200:0))*quantity;
+const {data,error}=await db.rpc("create_farewell_booking_v4",{p_guest_name:String(d.get("name")).trim(),p_guest_phone:String(d.get("phone")).trim(),p_guest_email:String(d.get("email")||"").trim()||null,p_quantity:quantity,p_payment_reference:String(d.get("payment_reference")||"").trim()||null,p_coupon_code:String(d.get("coupon_code")||"").trim()||null});if(error)throw error;
+const record=Array.isArray(data)?data[0]:data;
+const bookingRef=(record&& (record.booking_reference||record.reference)) || (typeof data==="string"?data:null) || "Your booking request";
+const serverAmount=record&&(record.amount_due??record.total_amount??record.total);
+const amount=Number.isFinite(Number(serverAmount))?Number(serverAmount):estimatedAmount;
+if(amount!==estimatedAmount)throw new Error("The server-calculated amount differs from the displayed amount. Please contact the organiser before paying.");
+const upiUrl="upi://pay?"+new URLSearchParams({pa:UPI_ID,pn:UPI_NAME,am:amount.toFixed(2),cu:"INR",tn:"Farewell 2027 "+String(bookingRef)}).toString();
+document.getElementById("paymentReference").textContent="Booking reference: "+bookingRef;
+document.getElementById("payAmount").textContent="₹"+amount.toLocaleString("en-IN");
+document.getElementById("upiQr").innerHTML="";
+if(!window.QRCode)throw new Error("Payment QR library did not load. Your booking was created; contact the organiser with reference "+bookingRef+" before making payment.");
+new QRCode(document.getElementById("upiQr"),{text:upiUrl,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
+document.getElementById("upiPayLink").href=upiUrl;
+paymentPanel.hidden=false;
+result.textContent="Booking request created: "+bookingRef+". Scan the QR or use the UPI button to pay ₹"+amount.toLocaleString("en-IN")+". Booking is pending until the organiser verifies the payment and approves it.";
+submit.textContent="Booking created";submit.disabled=true;}catch(err){result.textContent="Booking could not be submitted: "+(err.message||"Please contact the organiser.");}finally{submit.disabled=false;}});
 </script></body></html>
